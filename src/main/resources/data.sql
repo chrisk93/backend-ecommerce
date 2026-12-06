@@ -1,4 +1,4 @@
--- Carga inicial (design §3.4).
+-- Carga inicial.
 -- Los IDs no se insertan explícitamente: los asigna AUTO_INCREMENT en orden (1, 2, 3, ...),
 -- así la secuencia queda alineada para los registros que se creen después por la API.
 
