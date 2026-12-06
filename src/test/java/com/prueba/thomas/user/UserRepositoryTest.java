@@ -55,6 +55,14 @@ class UserRepositoryTest {
     }
 
     @Test
+    void hasOrdersDetectsUsersWithOrders() {
+        User withoutOrders = repository.saveAndFlush(newUser("sin-ordenes@ejemplo.com"));
+
+        assertThat(repository.hasOrders(1)).isTrue();
+        assertThat(repository.hasOrders(withoutOrders.getIdUser())).isFalse();
+    }
+
+    @Test
     void rejectsADuplicateEmail() {
         assertThatThrownBy(() -> repository.saveAndFlush(newUser(SEEDED_EMAIL)))
                 .isInstanceOf(DataIntegrityViolationException.class);
