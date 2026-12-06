@@ -2,6 +2,8 @@ package com.prueba.thomas.product;
 
 import java.math.BigDecimal;
 
+import org.hibernate.annotations.BatchSize;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -14,6 +16,7 @@ import lombok.Setter;
 
 @Entity
 @Table(name = "products")
+@BatchSize(size = 50)
 @Getter
 @Setter
 @NoArgsConstructor
