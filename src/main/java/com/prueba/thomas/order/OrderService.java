@@ -3,16 +3,19 @@ package com.prueba.thomas.order;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.prueba.thomas.common.dto.PageResponse;
 import com.prueba.thomas.common.exception.BusinessRuleException;
 import com.prueba.thomas.common.exception.ConflictException;
 import com.prueba.thomas.common.exception.InsufficientStockException;
@@ -36,6 +39,14 @@ public class OrderService {
     private final UserRepository userRepository;
     private final ProductRepository productRepository;
 
+    public PageResponse<OrderResponse> findAll(Integer idUser, OrderState state, Pageable pageable) {
+        return PageResponse.from(orderRepository.search(idUser, state, pageable).map(OrderResponse::from));
+    }
+
+    public OrderResponse findById(Integer id) {
+        return OrderResponse.from(getOrder(id));
+    }
+
     @Transactional
     public OrderResponse create(OrderRequest request) {
         User user = userRepository.findById(request.idUser())
@@ -45,21 +56,73 @@ public class OrderService {
         order.setUser(user);
         order.setDateOrder(LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
         order.setState(OrderState.PENDING);
-        addItems(order, request.items());
+        replaceItems(order, request.items());
 
         return OrderResponse.from(orderRepository.save(order));
     }
 
-    /**
-     * Agrega los ítems a la orden: agrupa los productos repetidos, valida que existan, estén activos
-     * y tengan stock suficiente, descuenta el stock y recalcula el total. Las validaciones se hacen
-     * antes de modificar cualquier stock.
-     */
-    private void addItems(Order order, List<OrderItemRequest> items) {
-        Map<Integer, Integer> quantities = groupByProduct(items);
-        Map<Integer, Product> products = lockProducts(quantities.keySet());
+    @Transactional
+    public OrderResponse update(Integer id, OrderRequest request) {
+        Order order = getOrder(id);
+        if (order.getState() != OrderState.PENDING) {
+            throw new ConflictException("Solo se pueden modificar órdenes en estado PENDING; la orden " + id
+                    + " está en " + order.getState());
+        }
+        if (!order.getUser().getIdUser().equals(request.idUser())) {
+            throw new BusinessRuleException("No se puede cambiar el usuario de la orden " + id);
+        }
+        replaceItems(order, request.items());
+        return OrderResponse.from(order);
+    }
 
-        quantities.forEach((idProduct, quantity) -> {
+    @Transactional
+    public OrderResponse changeState(Integer id, OrderState newState) {
+        Order order = getOrder(id);
+        if (!order.getState().canTransitionTo(newState)) {
+            throw new ConflictException("No se puede pasar la orden " + id + " de " + order.getState()
+                    + " a " + newState);
+        }
+        if (newState == OrderState.CANCELLED) {
+            restoreStock(order);
+        }
+        order.setState(newState);
+        return OrderResponse.from(order);
+    }
+
+    @Transactional
+    public void delete(Integer id) {
+        Order order = getOrder(id);
+        switch (order.getState()) {
+            case PENDING -> restoreStock(order);
+            case CANCELLED -> {
+                // El stock ya se repuso al cancelar la orden.
+            }
+            default -> throw new ConflictException("Solo se pueden eliminar órdenes en estado PENDING o CANCELLED; "
+                    + "la orden " + id + " está en " + order.getState());
+        }
+        orderRepository.delete(order);
+    }
+
+    private Order getOrder(Integer id) {
+        return orderRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("La orden " + id + " no existe"));
+    }
+
+    /**
+     * Reemplaza los ítems de la orden. Agrupa los productos repetidos y valida que existan, estén
+     * activos y tengan stock suficiente, contando como disponible el stock que la orden libera
+     * de sus ítems actuales. Solo si todo es válido repone el stock anterior, descuenta el nuevo
+     * y recalcula el total.
+     */
+    private void replaceItems(Order order, List<OrderItemRequest> items) {
+        Map<Integer, Integer> requested = groupByProduct(items);
+        Map<Integer, Integer> released = quantitiesOf(order.getDetails());
+
+        Set<Integer> ids = new HashSet<>(requested.keySet());
+        ids.addAll(released.keySet());
+        Map<Integer, Product> products = lockProducts(ids);
+
+        requested.forEach((idProduct, quantity) -> {
             Product product = products.get(idProduct);
             if (product == null) {
                 throw new ResourceNotFoundException("El producto " + idProduct + " no existe");
@@ -67,14 +130,18 @@ public class OrderService {
             if (!product.isActive()) {
                 throw new ConflictException("El producto " + idProduct + " no está activo");
             }
-            if (product.getStock() < quantity) {
-                throw new InsufficientStockException("El producto " + idProduct + " tiene " + product.getStock()
+            int available = product.getStock() + released.getOrDefault(idProduct, 0);
+            if (available < quantity) {
+                throw new InsufficientStockException("El producto " + idProduct + " tiene " + available
                         + " unidades disponibles y se solicitaron " + quantity);
             }
         });
 
+        released.forEach((idProduct, quantity) -> increaseStock(products.get(idProduct), quantity));
+        order.getDetails().clear();
+
         BigDecimal total = BigDecimal.ZERO;
-        for (Map.Entry<Integer, Integer> entry : quantities.entrySet()) {
+        for (Map.Entry<Integer, Integer> entry : requested.entrySet()) {
             Product product = products.get(entry.getKey());
             int quantity = entry.getValue();
             product.setStock(product.getStock() - quantity);
@@ -90,6 +157,16 @@ public class OrderService {
         order.setTotal(total);
     }
 
+    private void restoreStock(Order order) {
+        Map<Integer, Integer> released = quantitiesOf(order.getDetails());
+        Map<Integer, Product> products = lockProducts(released.keySet());
+        released.forEach((idProduct, quantity) -> increaseStock(products.get(idProduct), quantity));
+    }
+
+    private static void increaseStock(Product product, int quantity) {
+        product.setStock(product.getStock() + quantity);
+    }
+
     private static Map<Integer, Integer> groupByProduct(List<OrderItemRequest> items) {
         if (items == null || items.isEmpty()) {
             throw new BusinessRuleException("La orden debe tener al menos un ítem");
@@ -98,7 +175,15 @@ public class OrderService {
                 OrderItemRequest::idProduct, OrderItemRequest::quantity, Integer::sum, LinkedHashMap::new));
     }
 
-    private Map<Integer, Product> lockProducts(Collection<Integer> ids) {
+    private static Map<Integer, Integer> quantitiesOf(List<OrderDetail> details) {
+        return details.stream().collect(Collectors.toMap(
+                detail -> detail.getProduct().getIdProduct(), OrderDetail::getQuantity, Integer::sum));
+    }
+
+    private Map<Integer, Product> lockProducts(Set<Integer> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
         return productRepository.findAllByIdProductIn(ids).stream()
                 .collect(Collectors.toMap(Product::getIdProduct, Function.identity()));
     }
