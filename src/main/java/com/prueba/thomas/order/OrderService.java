@@ -72,6 +72,8 @@ public class OrderService {
             throw new BusinessRuleException("No se puede cambiar el usuario de la orden " + id);
         }
         replaceItems(order, request.items());
+        // Envía los detalles nuevos a la base para que la respuesta incluya sus IDs generados.
+        orderRepository.flush();
         return OrderResponse.from(order);
     }
 

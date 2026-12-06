@@ -119,6 +119,7 @@ class OrderServiceUpdateTest {
         assertThat(response.details())
                 .extracting(OrderDetailResponse::idProduct, OrderDetailResponse::quantity)
                 .containsExactly(tuple(2, 3));
+        verify(orderRepository).flush();
     }
 
     @Test
