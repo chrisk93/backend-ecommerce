@@ -439,7 +439,7 @@ responde 400. En ambos rankings **las órdenes canceladas no cuentan**.
 3. Los ítems repetidos del mismo producto se agrupan sumando cantidades.
 4. Cada producto debe existir (404), estar activo (409) y tener stock suficiente para la cantidad
    agrupada (409).
-5. **Todo se valida antes de modificar nada.** Solo si todos los ítems son válidos se descuenta el
+5. **Todo se valida antes de modificar.** Solo si todos los ítems son válidos se descuenta el
    stock, se toma el precio actual de cada producto como `unit_price`, se calcula el total y se
    guarda la orden en `PENDING` con la fecha y hora actuales.
 
