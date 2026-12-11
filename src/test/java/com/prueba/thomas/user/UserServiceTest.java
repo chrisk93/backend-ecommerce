@@ -127,6 +127,38 @@ class UserServiceTest {
     }
 
     @Test
+    void updateOnlyChangesTheFieldsThatAreSent() {
+        User user = storedUser();
+        when(repository.findById(1)).thenReturn(Optional.of(user));
+
+        UserResponse response = service.update(1, new UserRequest(null, null, null, null, null, "Medellín"));
+
+        assertThat(user.getCity()).isEqualTo("Medellín");
+        assertThat(user.getName()).isEqualTo("Ana Pérez");
+        assertThat(user.getEmail()).isEqualTo("ana.perez@ejemplo.com");
+        assertThat(user.getPhone()).isEqualTo("+57 300 123 4567");
+        assertThat(user.getAddress()).isEqualTo("Calle 10 # 20-30, apto 501");
+        assertThat(user.getPassword()).isEqualTo(STORED_HASH);
+        assertThat(response.city()).isEqualTo("Medellín");
+        verify(repository, never()).existsByEmailAndIdUserNot(anyString(), any());
+        verify(passwordEncoder, never()).encode(anyString());
+    }
+
+    @Test
+    void updateOnlyChangesThePasswordWhenItIsTheOnlyFieldSent() {
+        User user = storedUser();
+        when(repository.findById(1)).thenReturn(Optional.of(user));
+        when(passwordEncoder.encode("Nueva!Clave1")).thenReturn("new-hash");
+
+        service.update(1, new UserRequest(null, null, "Nueva!Clave1", null, null, null));
+
+        assertThat(user.getPassword()).isEqualTo("new-hash");
+        assertThat(user.getName()).isEqualTo("Ana Pérez");
+        assertThat(user.getEmail()).isEqualTo("ana.perez@ejemplo.com");
+        assertThat(user.getCity()).isEqualTo("Bogotá");
+    }
+
+    @Test
     void updateReEncodesThePasswordWhenItIsSent() {
         User user = storedUser();
         when(repository.findById(1)).thenReturn(Optional.of(user));

@@ -308,7 +308,7 @@ En productos, `size` se limita a 100. La respuesta tiene esta forma:
 | GET | `/api/users` | Lista paginada | 200 |
 | GET | `/api/users/{id}` | Consulta por id | 200, 404 |
 | POST | `/api/users` | Crea un usuario | 201, 400, 409 (email duplicado) |
-| PUT | `/api/users/{id}` | Actualiza; `password` es opcional (si no viene, se conserva) | 200, 400, 404, 409 |
+| PUT | `/api/users/{id}` | Todos los campos son opcionales y solo se modifican los enviados (`name`/`email`, si vienen, no pueden estar en blanco) | 200, 400, 404, 409 |
 | DELETE | `/api/users/{id}` | Elimina si no tiene órdenes | 204, 404, 409 |
 
 ```bash

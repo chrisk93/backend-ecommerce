@@ -184,6 +184,48 @@ class UserControllerTest {
     }
 
     @Test
+    void updateReturns200WhenOnlyOneFieldIsSent() throws Exception {
+        when(service.update(eq(1), any(UserRequest.class))).thenReturn(ANA);
+
+        mockMvc.perform(put("/api/users/1").contentType(MediaType.APPLICATION_JSON).content("{ \"city\": \"Cali\" }"))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<UserRequest> request = ArgumentCaptor.forClass(UserRequest.class);
+        verify(service).update(eq(1), request.capture());
+        assertThat(request.getValue().city()).isEqualTo("Cali");
+        assertThat(request.getValue().name()).isNull();
+        assertThat(request.getValue().email()).isNull();
+        assertThat(request.getValue().password()).isNull();
+    }
+
+    @Test
+    void updateReturns200WithAnEmptyBody() throws Exception {
+        when(service.update(eq(1), any(UserRequest.class))).thenReturn(ANA);
+
+        mockMvc.perform(put("/api/users/1").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void updateReturns400WhenASentNameOrEmailIsBlank() throws Exception {
+        mockMvc.perform(put("/api/users/1").contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"name\": \"  \", \"email\": \"\" }"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field", hasItem("name")))
+                .andExpect(jsonPath("$.errors[*].field", hasItem("email")));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void updateReturns400WhenASentEmailIsMalformed() throws Exception {
+        mockMvc.perform(put("/api/users/1").contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"email\": \"no-es-un-email\" }"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("email"));
+        verifyNoInteractions(service);
+    }
+
+    @Test
     void updateReturns400WhenASentPasswordIsTooShort() throws Exception {
         mockMvc.perform(put("/api/users/1").contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_BODY.replace("S3gura!2026", "corta1")))

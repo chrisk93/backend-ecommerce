@@ -43,10 +43,10 @@ public class UserService {
     @Transactional
     public UserResponse update(Integer id, UserRequest request) {
         User user = getUser(id);
-        if (repository.existsByEmailAndIdUserNot(request.email(), id)) {
+        if (request.email() != null && repository.existsByEmailAndIdUserNot(request.email(), id)) {
             throw emailAlreadyRegistered(request.email());
         }
-        applyFields(user, request);
+        applyChanges(user, request);
         if (request.password() != null) {
             user.setPassword(passwordEncoder.encode(request.password()));
         }
@@ -73,6 +73,24 @@ public class UserService {
         user.setPhone(request.phone());
         user.setAddress(request.address());
         user.setCity(request.city());
+    }
+
+    private static void applyChanges(User user, UserRequest request) {
+        if (request.name() != null) {
+            user.setName(request.name());
+        }
+        if (request.email() != null) {
+            user.setEmail(request.email());
+        }
+        if (request.phone() != null) {
+            user.setPhone(request.phone());
+        }
+        if (request.address() != null) {
+            user.setAddress(request.address());
+        }
+        if (request.city() != null) {
+            user.setCity(request.city());
+        }
     }
 
     private static ConflictException emailAlreadyRegistered(String email) {

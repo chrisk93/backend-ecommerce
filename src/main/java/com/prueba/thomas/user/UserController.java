@@ -21,7 +21,6 @@ import com.prueba.thomas.common.dto.PageResponse;
 import com.prueba.thomas.user.dto.UserRequest;
 import com.prueba.thomas.user.dto.UserResponse;
 
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -53,7 +52,8 @@ public class UserController {
     }
 
     @PutMapping("/{id}")
-    public UserResponse update(@PathVariable Integer id, @Valid @RequestBody UserRequest request) {
+    public UserResponse update(@PathVariable Integer id,
+            @Validated(UserRequest.OnUpdate.class) @RequestBody UserRequest request) {
         return service.update(id, request);
     }
 
