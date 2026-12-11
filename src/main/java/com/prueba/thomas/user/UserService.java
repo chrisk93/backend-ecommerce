@@ -75,25 +75,15 @@ public class UserService {
         user.setCity(request.city());
     }
 
-    private static void applyChanges(User user, UserRequest request) {
-        if (request.name() != null) {
-            user.setName(request.name());
-        }
-        if (request.email() != null) {
-            user.setEmail(request.email());
-        }
-        if (request.phone() != null) {
-            user.setPhone(request.phone());
-        }
-        if (request.address() != null) {
-            user.setAddress(request.address());
-        }
-        if (request.city() != null) {
-            user.setCity(request.city());
-        }
-    }
-
     private static ConflictException emailAlreadyRegistered(String email) {
         return new ConflictException("El email " + email + " ya está registrado");
+    }
+
+    private static void applyChanges(User user, UserRequest request) {
+        if (request.name() != null) { user.setName(request.name()); }
+        if (request.email() != null) { user.setEmail(request.email()); }
+        if (request.phone() != null) { user.setPhone(request.phone()); }
+        if (request.address() != null) { user.setAddress(request.address()); }
+        if (request.city() != null) { user.setCity(request.city()); }
     }
 }
