@@ -40,6 +40,13 @@ class UserRepositoryTest {
     }
 
     @Test
+    void findByEmailReturnsTheRegisteredUserOnly() {
+        assertThat(repository.findByEmail(SEEDED_EMAIL))
+                .hasValueSatisfying(user -> assertThat(user.getIdUser()).isEqualTo(1));
+        assertThat(repository.findByEmail("nadie@ejemplo.com")).isEmpty();
+    }
+
+    @Test
     void existsByEmailFindsOnlyRegisteredEmails() {
         assertThat(repository.existsByEmail(SEEDED_EMAIL)).isTrue();
         assertThat(repository.existsByEmail("nadie@ejemplo.com")).isFalse();
