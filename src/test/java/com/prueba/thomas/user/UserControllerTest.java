@@ -25,11 +25,14 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.prueba.thomas.common.config.JwtConfig;
+import com.prueba.thomas.common.config.SecurityConfig;
 import com.prueba.thomas.common.dto.PageResponse;
 import com.prueba.thomas.common.exception.ConflictException;
 import com.prueba.thomas.common.exception.ResourceNotFoundException;
@@ -37,6 +40,7 @@ import com.prueba.thomas.user.dto.UserRequest;
 import com.prueba.thomas.user.dto.UserResponse;
 
 @WebMvcTest(UserController.class)
+@Import({ SecurityConfig.class, JwtConfig.class })
 class UserControllerTest {
 
     private static final UserResponse ANA = new UserResponse(

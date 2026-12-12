@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,8 +34,27 @@ import com.jayway.jsonpath.JsonPath;
 @AutoConfigureMockMvc
 class EcommerceIntegrationTest {
 
+    private static final String PASSWORD = "clave-segura-1";
+
     @Autowired
     private MockMvc mockMvc;
+
+    @Test
+    void reportsRequireATokenObtainedThroughLogin() throws Exception {
+        mockMvc.perform(get("/api/reports/top-products"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+
+        String email = registerUser();
+        perform(post("/api/auth/login"), credentials(email, "clave-incorrecta"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Email o contraseña incorrectos"));
+
+        String token = login(email);
+        mockMvc.perform(get("/api/reports/top-products").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(5));
+    }
 
     @Test
     void createPayAndShipAnOrderKeepsTheStockDeducted() throws Exception {
@@ -182,8 +202,29 @@ class EcommerceIntegrationTest {
     }
 
     private List<Integer> activeProductIds() throws Exception {
-        return JsonPath.read(mockMvc.perform(get("/api/reports/active-products"))
+        String token = login(registerUser());
+        return JsonPath.read(mockMvc.perform(get("/api/reports/active-products")
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(), "$[*].idProduct");
+    }
+
+    /** Registra un usuario con email único y contraseña {@link #PASSWORD}; devuelve su email. */
+    private String registerUser() throws Exception {
+        String email = "reportes-" + UUID.randomUUID() + "@ejemplo.com";
+        perform(post("/api/users"), """
+                { "name": "Usuario de reportes", "email": "%s", "password": "%s" }
+                """.formatted(email, PASSWORD)).andExpect(status().isCreated());
+        return email;
+    }
+
+    private String login(String email) throws Exception {
+        return JsonPath.read(perform(post("/api/auth/login"), credentials(email, PASSWORD))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(), "$.accessToken");
+    }
+
+    private static String credentials(String email, String password) {
+        return "{ \"email\": \"%s\", \"password\": \"%s\" }".formatted(email, password);
     }
 }
