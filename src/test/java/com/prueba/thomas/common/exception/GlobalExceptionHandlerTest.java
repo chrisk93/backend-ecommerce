@@ -17,8 +17,11 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.prueba.thomas.common.config.JwtConfig;
+import com.prueba.thomas.common.config.SecurityConfig;
+
 @WebMvcTest(controllers = ThrowingTestController.class)
-@Import(ThrowingTestController.class)
+@Import({ ThrowingTestController.class, SecurityConfig.class, JwtConfig.class })
 class GlobalExceptionHandlerTest {
 
     @Autowired
@@ -40,6 +43,12 @@ class GlobalExceptionHandlerTest {
     void conflictReturns409() throws Exception {
         assertProblem(mockMvc.perform(get("/test/conflict")),
                 409, "Conflict", "El email ya está registrado", "/test/conflict");
+    }
+
+    @Test
+    void invalidCredentialsReturns401() throws Exception {
+        assertProblem(mockMvc.perform(get("/test/invalid-credentials")),
+                401, "Unauthorized", "Email o contraseña incorrectos", "/test/invalid-credentials");
     }
 
     @Test

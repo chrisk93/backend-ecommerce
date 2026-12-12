@@ -37,6 +37,11 @@ class ThrowingTestController {
         throw new ConflictException("El email ya está registrado");
     }
 
+    @GetMapping("/invalid-credentials")
+    void invalidCredentials() {
+        throw new InvalidCredentialsException("Email o contraseña incorrectos");
+    }
+
     @GetMapping("/insufficient-stock")
     void insufficientStock() {
         throw new InsufficientStockException("El producto 3 tiene 1 unidad disponible y se solicitaron 2");
